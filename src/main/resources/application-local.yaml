@@ -7,6 +7,11 @@ spring:
   jpa:
     show-sql: true          # prints the SQL that Hibernate runs (useful while learning)
 
+app:
+  auth:                     # public in Git, so never use these anywhere else
+    jwt-secret: local-only-jwt-secret-not-for-production
+    otp-secret: local-only-otp-secret-not-for-production
+
 management:
   endpoint:
     health:

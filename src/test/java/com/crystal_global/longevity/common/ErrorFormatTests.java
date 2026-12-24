@@ -12,16 +12,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.*;
 
 import com.crystal_global.longevity.IntegrationTest;
 import com.crystal_global.longevity.common.exception.ConflictException;
-import com.crystal_global.longevity.user.dto.CreateUserRequest;
-
-import jakarta.validation.Valid;
 
 @IntegrationTest
+@WithMockUser // signed in, so requests get past security
 @Import(ErrorFormatTests.FailingController.class)
 class ErrorFormatTests {
 
@@ -42,10 +41,6 @@ class ErrorFormatTests {
         @GetMapping("/{id}")
         void byId(@PathVariable UUID id) {
         }
-
-        @PostMapping("/users")
-        void create(@Valid @RequestBody CreateUserRequest request) {
-        }
     }
 
     @Autowired
@@ -63,18 +58,19 @@ class ErrorFormatTests {
 
     @Test
     void invalidFieldsAreNamedInBothLanguages() throws Exception {
-        mvc.perform(post("/v1/test/users").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"phoneNumber\":\"123\",\"fullName\":\"" + "a".repeat(101) + "\"}"))
+        mvc.perform(post("/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "a".repeat(101) + "\",\"dateOfBirth\":\"2999-01-01\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.fields.phoneNumber.en").value("Enter a valid Saudi mobile number."))
-                .andExpect(jsonPath("$.fields.phoneNumber.ar").value("أدخل رقم جوال سعودي صحيح."))
-                .andExpect(jsonPath("$.fields.fullName.en").value("Enter between 0 and 100 characters."));
+                .andExpect(jsonPath("$.fields.city.en").value("This field is required."))
+                .andExpect(jsonPath("$.fields.city.ar").value("هذا الحقل مطلوب."))
+                .andExpect(jsonPath("$.fields.dateOfBirth.en").value("Enter a date in the past."))
+                .andExpect(jsonPath("$.fields.name.en").value("Enter between 0 and 100 characters."));
     }
 
     @Test
     void unreadableJson() throws Exception {
-        mvc.perform(post("/v1/test/users").contentType(MediaType.APPLICATION_JSON).content("{oops"))
+        mvc.perform(post("/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("{oops"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
@@ -88,7 +84,7 @@ class ErrorFormatTests {
 
     @Test
     void wrongMethodKeepsItsStatus() throws Exception {
-        mvc.perform(delete("/v1/ping"))
+        mvc.perform(delete("/v1/test/crash"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }

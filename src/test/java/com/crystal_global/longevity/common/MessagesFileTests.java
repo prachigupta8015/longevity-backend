@@ -6,10 +6,13 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
+import com.crystal_global.longevity.auth.AuthErrorCode;
 import com.crystal_global.longevity.common.exception.CommonErrorCode;
+import com.crystal_global.longevity.common.exception.ErrorCode;
 
 class MessagesFileTests {
 
@@ -20,11 +23,12 @@ class MessagesFileTests {
     }
 
     @Test
-    void everyCommonErrorCodeHasAText() throws IOException {
+    void everyErrorCodeHasAText() throws IOException {
         Properties english = load("/messages.properties");
-        for (CommonErrorCode code : CommonErrorCode.values()) {
-            assertThat(english).containsKey("error." + code.name());
-        }
+        // Add each module's codes here
+        Stream.<ErrorCode[]>of(CommonErrorCode.values(), AuthErrorCode.values())
+                .flatMap(Stream::of)
+                .forEach(code -> assertThat(english).containsKey("error." + code.name()));
     }
 
     private Properties load(String file) throws IOException {

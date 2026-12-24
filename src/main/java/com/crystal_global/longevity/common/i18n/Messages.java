@@ -24,6 +24,11 @@ public class Messages {
                 messageSource.getMessage(key, args, ARABIC));
     }
 
+    /** One language only, for texts we send out ourselves (SMS, email). */
+    public String get(Language language, String key, Object... args) {
+        return messageSource.getMessage(key, args, language == Language.AR ? ARABIC : Locale.ENGLISH);
+    }
+
     /** For validation errors, which carry their own list of keys to try. */
     public LocalizedText get(MessageSourceResolvable resolvable) {
         return new LocalizedText(
