@@ -3,33 +3,70 @@ package com.crystal_global.longevity.common.exception;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-@RestControllerAdvice      // applies to every controller
-public class GlobalExceptionHandler {
+import com.crystal_global.longevity.common.i18n.LocalizedText;
+import com.crystal_global.longevity.common.i18n.Messages;
 
-    @ExceptionHandler(NotFoundException.class)
-    public ProblemDetail handleNotFound(NotFoundException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+/** Turns every exception into an ErrorResponse. The parent class covers Spring's own exceptions. */
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final Messages messages;
+
+    public GlobalExceptionHandler(Messages messages) {
+        this.messages = messages;
     }
 
-    @ExceptionHandler(ConflictException.class)
-    public ProblemDetail handleConflict(ConflictException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<Object> handleApi(ApiException ex) {
+        ErrorCode code = ex.getErrorCode();
+        log.info("{}: {}", code.name(), ex.getMessage());
+        return reply(code, code.status(), new HttpHeaders(), null);
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidation(MethodArgumentNotValidException ex) {
-        Map<String, String> errors = new LinkedHashMap<>();
+    @ExceptionHandler(Exception.class) // anything we didn't expect: log it, tell the app nothing
+    public ResponseEntity<Object> handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        ErrorCode code = CommonErrorCode.INTERNAL_ERROR;
+        return reply(code, code.status(), new HttpHeaders(), null);
+    }
+
+    @Override // @Valid failed on a request body
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, LocalizedText> fields = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors()
-                .forEach(e -> errors.put(e.getField(), e.getDefaultMessage()));
+                .forEach(e -> fields.putIfAbsent(e.getField(), messages.get(e)));
+        return reply(CommonErrorCode.VALIDATION_FAILED, status, headers, fields);
+    }
 
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
-        problem.setProperty("errors", errors);
-        return problem;
+    @Override // every other Spring exception: unknown path, unreadable JSON, wrong method...
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            log.error("Request failed", ex);
+        }
+        return reply(CommonErrorCode.forStatus(status), status, headers, null);
+    }
+
+    private ResponseEntity<Object> reply(
+            ErrorCode code, HttpStatusCode status, HttpHeaders headers, Map<String, LocalizedText> fields) {
+        return ResponseEntity.status(status)
+                .headers(headers)
+                .contentType(MediaType.APPLICATION_JSON) // whatever the client asked for
+                .body(new ErrorResponse(code.name(), messages.get("error." + code.name()), fields));
     }
 }

@@ -1,3 +1,5 @@
+name: longevity   # keeps the same database whatever this folder is called
+
 services:
   postgres:
     image: postgres:17
