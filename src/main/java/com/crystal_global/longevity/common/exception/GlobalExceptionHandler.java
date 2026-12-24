@@ -9,6 +9,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -34,6 +36,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleApi(ApiException ex) {
         ErrorCode code = ex.getErrorCode();
         log.info("{}: {}", code.name(), ex.getMessage());
+        return reply(code, code.status(), new HttpHeaders(), null);
+    }
+
+    @ExceptionHandler(AuthenticationException.class) // no access token, or a bad one
+    public ResponseEntity<Object> handleUnauthenticated(AuthenticationException ex) {
+        ErrorCode code = CommonErrorCode.UNAUTHENTICATED;
+        return reply(code, code.status(), new HttpHeaders(), null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class) // signed in, but not allowed
+    public ResponseEntity<Object> handleForbidden(AccessDeniedException ex) {
+        ErrorCode code = CommonErrorCode.FORBIDDEN;
         return reply(code, code.status(), new HttpHeaders(), null);
     }
 

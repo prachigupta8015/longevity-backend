@@ -9,8 +9,11 @@ import org.springframework.context.annotation.Import;
 /** Put this on a test class to run the whole app against a temporary Postgres (needs Docker). */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.auth.jwt-secret=test-only-jwt-secret-0123456789abcdef",
+        "app.auth.otp-secret=test-only-otp-secret-0123456789abcdef"
+})
 @AutoConfigureMockMvc
-@Import(TestDatabase.class)
+@Import({TestDatabase.class, FakeSmsSender.class})
 public @interface IntegrationTest {
 }

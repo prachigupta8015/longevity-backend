@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.crystal_global.longevity.common.i18n.Language;
+
 import jakarta.persistence.*;
 
 @Entity // this class is stored in the database
@@ -14,16 +16,25 @@ public class User {
     @GeneratedValue(strategy = GenerationType.UUID) // Hibernate generates a random UUID
     private UUID id;
 
-    @Column(name = "phone_number", nullable = false, unique = true)
-    private String phoneNumber;
+    @Column(name = "mobile_number", nullable = false, unique = true)
+    private String mobileNumber;
 
-    @Column(name = "full_name", nullable = false)
-    private String fullName;
+    @Column(nullable = false)
+    private String name;
 
     private String email; // the column name matches, so no @Column needed
 
     @Column(name = "date_of_birth")
     private LocalDate dateOfBirth;
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    private String city;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Language language;
 
     @Enumerated(EnumType.STRING) // saves "PATIENT", not 0. Never use ORDINAL.
     @Column(nullable = false)
@@ -40,12 +51,18 @@ public class User {
         // it.
     }
 
-    public User(String phoneNumber, String fullName, String email, LocalDate dateOfBirth, Role role) {
-        this.phoneNumber = phoneNumber;
-        this.fullName = fullName;
-        this.email = email;
-        this.dateOfBirth = dateOfBirth;
-        this.role = role;
+    /** People who sign up are always patients. */
+    public static User patient(
+            String mobileNumber, String name, LocalDate dateOfBirth, Gender gender, String city, Language language) {
+        User user = new User();
+        user.mobileNumber = mobileNumber;
+        user.name = name;
+        user.dateOfBirth = dateOfBirth;
+        user.gender = gender;
+        user.city = city;
+        user.language = language;
+        user.role = Role.PATIENT;
+        return user;
     }
 
     @PrePersist // runs automatically just before the first INSERT
@@ -64,12 +81,12 @@ public class User {
         return id;
     }
 
-    public String getPhoneNumber() {
-        return phoneNumber;
+    public String getMobileNumber() {
+        return mobileNumber;
     }
 
-    public String getFullName() {
-        return fullName;
+    public String getName() {
+        return name;
     }
 
     public String getEmail() {
@@ -78,6 +95,18 @@ public class User {
 
     public LocalDate getDateOfBirth() {
         return dateOfBirth;
+    }
+
+    public Gender getGender() {
+        return gender;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public Language getLanguage() {
+        return language;
     }
 
     public Role getRole() {

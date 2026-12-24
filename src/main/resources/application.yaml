@@ -13,6 +13,11 @@ spring:
   messages:
     fallback-to-system-locale: false   # a missing Arabic text falls back to English
 
+app:
+  auth:                    # limits and lifetimes have defaults in AuthProperties
+    jwt-secret: ${JWT_SECRET}
+    otp-secret: ${OTP_SECRET}
+
 server:
   # Behind a load balancer, set to "native" so the audit log gets the real client IP.
   # Off by default: without a trusted proxy, anyone could fake their IP.
