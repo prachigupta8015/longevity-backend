@@ -1,19 +1,28 @@
+# Used everywhere. Local values are in application-local.yaml; production sets the environment variables.
 spring:
   application:
     name: longevity
   datasource:
-    url: jdbc:postgresql://localhost:5432/healthtrack
-    username: healthtrack
-    password: healthtrack
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate   # Flyway creates the tables; Hibernate only checks they match
     open-in-view: false    # recommended setting; we'll cover why later
-    show-sql: true          # prints the SQL that Hibernate runs (useful while learning)
-  flyway:
-    enabled: true
+  messages:
+    fallback-to-system-locale: false   # a missing Arabic text falls back to English
+
+server:
+  # Behind a load balancer, set to "native" so the audit log gets the real client IP.
+  # Off by default: without a trusted proxy, anyone could fake their IP.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+
+logging:
+  pattern:
+    correlation: "[%X{requestId:-}] "
 
 management:
   endpoint:
     health:
-      show-details: always   # shows the database status on the health endpoint
+      show-details: never

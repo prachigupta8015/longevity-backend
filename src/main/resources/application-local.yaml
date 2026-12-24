@@ -1,0 +1,13 @@
+# Your own machine only: ./mvnw spring-boot:run turns this profile on.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/healthtrack
+    username: healthtrack
+    password: healthtrack
+  jpa:
+    show-sql: true          # prints the SQL that Hibernate runs (useful while learning)
+
+management:
+  endpoint:
+    health:
+      show-details: always   # shows the database status on the health endpoint
