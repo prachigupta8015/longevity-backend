@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import com.crystal_global.longevity.auth.AuthErrorCode;
 import com.crystal_global.longevity.common.exception.CommonErrorCode;
 import com.crystal_global.longevity.common.exception.ErrorCode;
+import com.crystal_global.longevity.consent.ConsentErrorCode;
 import com.crystal_global.longevity.member.MemberErrorCode;
 
 class MessagesFileTests {
@@ -27,7 +28,8 @@ class MessagesFileTests {
     void everyErrorCodeHasAText() throws IOException {
         Properties english = load("/messages.properties");
         // Add each module's codes here
-        Stream.<ErrorCode[]>of(CommonErrorCode.values(), AuthErrorCode.values(), MemberErrorCode.values())
+        Stream.<ErrorCode[]>of(CommonErrorCode.values(), AuthErrorCode.values(), MemberErrorCode.values(),
+                        ConsentErrorCode.values())
                 .flatMap(Stream::of)
                 .forEach(code -> assertThat(english).containsKey("error." + code.name()));
     }

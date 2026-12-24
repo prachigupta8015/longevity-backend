@@ -14,6 +14,6 @@ import org.springframework.context.annotation.Import;
         "app.auth.otp-secret=test-only-otp-secret-0123456789abcdef"
 })
 @AutoConfigureMockMvc
-@Import({TestDatabase.class, FakeSmsSender.class})
+@Import({TestDatabase.class, FakeSmsSender.class, TestClient.class})
 public @interface IntegrationTest {
 }

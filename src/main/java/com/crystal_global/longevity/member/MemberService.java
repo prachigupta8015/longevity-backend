@@ -10,6 +10,8 @@ import com.crystal_global.longevity.audit.AuditService;
 import com.crystal_global.longevity.common.exception.ApiException;
 import com.crystal_global.longevity.common.exception.CommonErrorCode;
 import com.crystal_global.longevity.common.exception.NotFoundException;
+import com.crystal_global.longevity.consent.ConsentPurpose;
+import com.crystal_global.longevity.consent.ConsentService;
 import com.crystal_global.longevity.member.dto.MemberRequest;
 import com.crystal_global.longevity.member.dto.MemberResponse;
 import com.crystal_global.longevity.user.User;
@@ -22,11 +24,14 @@ public class MemberService {
 
     private final MemberRepository members;
     private final UserRepository users;
+    private final ConsentService consentService;
     private final AuditService auditService;
 
-    public MemberService(MemberRepository members, UserRepository users, AuditService auditService) {
+    public MemberService(MemberRepository members, UserRepository users, ConsentService consentService,
+            AuditService auditService) {
         this.members = members;
         this.users = users;
+        this.consentService = consentService;
         this.auditService = auditService;
     }
 
@@ -38,6 +43,21 @@ public class MemberService {
     public Member require(UUID userId, UUID memberId) {
         return members.findByIdAndUserIdAndRemovedAtIsNull(memberId, userId)
                 .orElseThrow(() -> new NotFoundException("No such member in this account"));
+    }
+
+    /**
+     * Like require, but for saving or calculating health data, which needs consent.
+     * Reading what we already have doesn't: people may always see their own data.
+     */
+    @Transactional
+    public Member requireForNewHealthData(UUID userId, UUID memberId) {
+        lockUser(userId);
+        Member member = require(userId, memberId);
+        consentService.require(userId, ConsentPurpose.SERVICE);
+        if (!member.isAccountHolder()) {
+            consentService.require(userId, ConsentPurpose.FAMILY_DATA);
+        }
+        return member;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +79,7 @@ public class MemberService {
             throw new ApiException(MemberErrorCode.INVALID_RELATIONSHIP, "An account has one holder");
         }
         lockUser(userId); // two requests at once must not both take the last place
+        consentService.require(userId, ConsentPurpose.SERVICE, ConsentPurpose.FAMILY_DATA);
         if (members.countByUserIdAndRelationshipNotAndRemovedAtIsNull(userId, Relationship.SELF)
                 >= MAX_FAMILY_MEMBERS) {
             throw new ApiException(MemberErrorCode.MEMBER_LIMIT_REACHED, "Already has the most family members");
