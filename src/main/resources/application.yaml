@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: longevity
+  datasource:
+    url: jdbc:postgresql://localhost:5432/healthtrack
+    username: healthtrack
+    password: healthtrack
+  jpa:
+    hibernate:
+      ddl-auto: validate   # Flyway creates the tables; Hibernate only checks they match
+    open-in-view: false    # recommended setting; we'll cover why later
+    show-sql: true          # prints the SQL that Hibernate runs (useful while learning)
+  flyway:
+    enabled: true
+
+management:
+  endpoint:
+    health:
+      show-details: always   # shows the database status on the health endpoint
