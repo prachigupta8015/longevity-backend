@@ -15,6 +15,7 @@ import com.crystal_global.longevity.common.exception.ApiException;
 import com.crystal_global.longevity.common.exception.CommonErrorCode;
 import com.crystal_global.longevity.common.i18n.Language;
 import com.crystal_global.longevity.common.i18n.Messages;
+import com.crystal_global.longevity.member.MemberService;
 import com.crystal_global.longevity.sms.SmsSender;
 import com.crystal_global.longevity.user.Role;
 import com.crystal_global.longevity.user.User;
@@ -31,18 +32,20 @@ public class AuthService {
     private final RegistrationTokenService registrationTokens;
     private final SessionService sessionService;
     private final UserRepository users;
+    private final MemberService memberService;
     private final AuditService auditService;
     private final SmsSender smsSender;
     private final Messages messages;
     private final AuthProperties properties;
 
     public AuthService(OtpService otpService, RegistrationTokenService registrationTokens,
-            SessionService sessionService, UserRepository users, AuditService auditService,
-            SmsSender smsSender, Messages messages, AuthProperties properties) {
+            SessionService sessionService, UserRepository users, MemberService memberService,
+            AuditService auditService, SmsSender smsSender, Messages messages, AuthProperties properties) {
         this.otpService = otpService;
         this.registrationTokens = registrationTokens;
         this.sessionService = sessionService;
         this.users = users;
+        this.memberService = memberService;
         this.auditService = auditService;
         this.smsSender = smsSender;
         this.messages = messages;
@@ -85,6 +88,7 @@ public class AuthService {
         }
         User user = users.save(User.patient(mobileNumber, request.name().strip(), request.dateOfBirth(),
                 request.gender(), request.city().strip(), language));
+        memberService.createAccountHolder(user);
         auditService.record(user.getId(), "USER_REGISTERED", "USER", user.getId().toString());
         return sessionService.start(user, platform);
     }
