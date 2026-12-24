@@ -45,7 +45,9 @@ public class SecurityConfig {
     SecurityFilterChain protectedEndpoints(HttpSecurity http,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         return stateless(http)
-                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .authorizeHttpRequests(requests -> requests
+                        .requestMatchers("/v1/members/**").hasRole("PATIENT")
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))
                         // hand over to GlobalExceptionHandler, for the usual error format

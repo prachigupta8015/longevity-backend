@@ -65,6 +65,13 @@ public class User {
         return user;
     }
 
+    /** Only MemberService calls this: the account holder's member row has the same details. */
+    public void updateDetails(String name, LocalDate dateOfBirth, Gender gender) {
+        this.name = name;
+        this.dateOfBirth = dateOfBirth;
+        this.gender = gender;
+    }
+
     @PrePersist // runs automatically just before the first INSERT
     void onCreate() {
         createdAt = Instant.now();
