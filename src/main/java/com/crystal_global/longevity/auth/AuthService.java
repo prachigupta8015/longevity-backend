@@ -20,6 +20,7 @@ import com.crystal_global.longevity.sms.SmsSender;
 import com.crystal_global.longevity.user.Role;
 import com.crystal_global.longevity.user.User;
 import com.crystal_global.longevity.user.UserRepository;
+import com.crystal_global.longevity.user.dto.UpdateUserRequest;
 import com.crystal_global.longevity.user.dto.UserResponse;
 
 /** Patient sign-in: mobile number → SMS code → signed in, or sign up first. */
@@ -98,6 +99,16 @@ public class AuthService {
         return users.findById(userId)
                 .map(UserResponse::from)
                 .orElseThrow(() -> new ApiException(CommonErrorCode.UNAUTHENTICATED, "User no longer exists"));
+    }
+
+    /** Name, date of birth and gender are edited through the account holder's member. */
+    @Transactional
+    public UserResponse updateMe(UUID userId, UpdateUserRequest request) {
+        User user = users.findAndLockById(userId)
+                .orElseThrow(() -> new ApiException(CommonErrorCode.UNAUTHENTICATED, "User no longer exists"));
+        user.updateSettings(request.city() == null ? null : request.city().strip(), request.language());
+        auditService.record(userId, "USER_UPDATED", "USER", userId.toString());
+        return UserResponse.from(user);
     }
 
     private void checkMobileNumber(String mobileNumber) {

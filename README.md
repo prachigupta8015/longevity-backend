@@ -24,6 +24,20 @@ No SMS is sent: the code is printed in the app's log (`SMS to +9665...`).
 | `POST /v1/auth/refresh` | `refreshToken` | `user` + `tokens` |
 | `POST /v1/auth/logout` | `refreshToken` | empty |
 | `GET /v1/auth/me` | (access token in the header) | the user |
+| `PATCH /v1/auth/me` | `city`, `language` (both optional) | the user |
+
+## Consent
+
+| Endpoint | Body | Reply |
+|---|---|---|
+| `GET /v1/consents` | | every purpose with its text, `version`, `required` and `granted` |
+| `PUT /v1/consents` | `decisions: [{ purpose, version, granted }]` | the same list |
+
+After sign-up, the app shows this list and saves the answers. Withdrawing is the same call with `granted: false`. No `decidedAt` means the patient still has to be asked.
+
+Without the right consent, an endpoint answers 403 `CONSENT_REQUIRED`. Saving health data needs `service`; adding a family member or saving their data also needs `familyData`. Reading and removing always work.
+
+**The texts are placeholders.** Before launch, add the client's wording as version 2 in a new migration. Everyone is asked again after a new version.
 
 ## Members
 
@@ -35,6 +49,8 @@ A member is someone whose health we track. The account holder is the first one (
 | `POST /v1/members` | `name`, `dateOfBirth`, `gender`, `relationship` | the new member |
 | `PUT /v1/members/{memberId}` | the same four fields | the member |
 | `DELETE /v1/members/{memberId}` | | empty. Hides the member; their health data stays |
+| `GET /v1/members/{memberId}/health-profile` | | the health profile, `{}` if not filled in |
+| `PUT /v1/members/{memberId}/health-profile` | `heightCm`, `weightKg`, `bloodGroup` (optional, e.g. `AB-`) | the health profile |
 
 `relationship`: `spouse`, `parent`, `child`, `sibling`, `grandparent`, `other`, or `self` when editing the account holder.
 
@@ -69,4 +85,5 @@ Production also needs a class that implements `SmsSender` with a real SMS provid
 - Every endpoint starts with `/v1`.
 - Every error is `{ "code": "...", "message": { "en": "...", "ar": "..." } }`. Throw an `ApiException` with an `ErrorCode`, and add its text to both messages files.
 - Health data belongs to a `member_id`, never a user. Endpoints call `MemberService.require(userId, memberId)` first, so nobody reaches another account's data.
+- Endpoints that save or calculate health data call `MemberService.requireForNewHealthData` instead, which also checks consent. Other purposes (AI, wearables...) add their own `ConsentService.require`.
 - Never edit a migration that has been merged; add a new one.

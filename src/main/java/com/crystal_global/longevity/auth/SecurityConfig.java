@@ -46,7 +46,7 @@ public class SecurityConfig {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
         return stateless(http)
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/v1/members/**").hasRole("PATIENT")
+                        .requestMatchers("/v1/members/**", "/v1/consents").hasRole("PATIENT")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(roleConverter()))

@@ -1,5 +1,6 @@
 package com.crystal_global.longevity.member;
 
+import static com.crystal_global.longevity.TestClient.body;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -10,19 +11,17 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.crystal_global.longevity.FakeSmsSender;
 import com.crystal_global.longevity.IntegrationTest;
+import com.crystal_global.longevity.TestClient;
 import com.jayway.jsonpath.JsonPath;
 
 @IntegrationTest
@@ -32,7 +31,7 @@ class MemberTests {
     MockMvc mvc;
 
     @Autowired
-    FakeSmsSender sms;
+    TestClient client;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -58,6 +57,18 @@ class MemberTests {
                 .andExpect(jsonPath("$[0].dateOfBirth").value("1990-05-17"))
                 .andExpect(jsonPath("$[0].relationship").value("self"))
                 .andExpect(jsonPath("$[1].name").value("Omar"));
+    }
+
+    @Test
+    void addingNeedsFamilyConsent() throws Exception {
+        String omar = addedId("Omar", "child");
+        client.decide(token, "familyData", 1, false).andExpect(status().isOk());
+        add(token, "Lina", "child").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        // seeing, correcting and removing always work
+        list(token).andExpect(jsonPath("$.length()").value(2));
+        edit(token, omar, "Omar Ali", "child").andExpect(status().isOk());
+        remove(token, omar).andExpect(status().isNoContent());
     }
 
     @Test
@@ -171,33 +182,18 @@ class MemberTests {
 
     // ── Helpers ──
 
-    String lastRefreshToken;
-
-    /** Signs up a new Sara Ali and returns her access token */
+    /** Signs up a new Sara Ali who agreed to everything needed, and returns her access token */
     String signUp() throws Exception {
-        var random = ThreadLocalRandom.current();
-        String number = "+9665" + random.nextInt(10_000_000, 100_000_000);
-        String ip = "10.%d.%d.%d".formatted(random.nextInt(256), random.nextInt(256), random.nextInt(256));
-        send(null, post("/v1/auth/otp/request").content("{\"mobileNumber\":\"" + number + "\"}")
-                .with(request -> {
-                    request.setRemoteAddr(ip); // the SMS limit counts per address
-                    return request;
-                })).andExpect(status().isOk());
-        String verified = body(send(null, post("/v1/auth/otp/verify").content(
-                "{\"mobileNumber\":\"%s\",\"code\":\"%s\"}".formatted(number, sms.lastCode(number)))));
-        String session = body(send(null, post("/v1/auth/register").content("""
-                {"registrationToken":"%s","name":"Sara Ali","dateOfBirth":"1990-05-17",
-                 "gender":"female","city":"Riyadh"}""".formatted(
-                        JsonPath.<String>read(verified, "$.registration.token")))));
-        lastRefreshToken = JsonPath.read(session, "$.tokens.refreshToken");
-        return JsonPath.read(session, "$.tokens.accessToken");
+        TestClient.Session session = client.signUp();
+        client.grant(session.accessToken(), "service", "familyData");
+        lastRefreshToken = session.refreshToken();
+        return session.accessToken();
     }
 
+    String lastRefreshToken;
+
     ResultActions send(String accessToken, MockHttpServletRequestBuilder request) throws Exception {
-        if (accessToken != null) {
-            request.header("Authorization", "Bearer " + accessToken);
-        }
-        return mvc.perform(request.contentType(MediaType.APPLICATION_JSON));
+        return client.send(accessToken, request);
     }
 
     ResultActions list(String accessToken) throws Exception {
@@ -232,9 +228,5 @@ class MemberTests {
     static String json(String name, String relationship) {
         return "{\"name\":\"%s\",\"dateOfBirth\":\"2015-03-02\",\"gender\":\"male\",\"relationship\":\"%s\"}"
                 .formatted(name, relationship);
-    }
-
-    static String body(ResultActions reply) throws Exception {
-        return reply.andReturn().getResponse().getContentAsString();
     }
 }

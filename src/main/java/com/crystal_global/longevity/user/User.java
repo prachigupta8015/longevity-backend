@@ -72,6 +72,16 @@ public class User {
         this.gender = gender;
     }
 
+    /** null = leave as it is */
+    public void updateSettings(String city, Language language) {
+        if (city != null) {
+            this.city = city;
+        }
+        if (language != null) {
+            this.language = language;
+        }
+    }
+
     @PrePersist // runs automatically just before the first INSERT
     void onCreate() {
         createdAt = Instant.now();

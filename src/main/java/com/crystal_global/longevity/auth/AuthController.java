@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import com.crystal_global.longevity.auth.dto.*;
 import com.crystal_global.longevity.auth.session.SessionService;
 import com.crystal_global.longevity.common.i18n.Language;
+import com.crystal_global.longevity.user.dto.UpdateUserRequest;
 import com.crystal_global.longevity.user.dto.UserResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -62,6 +63,11 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return authService.me(UUID.fromString(jwt.getSubject()));
+    }
+
+    @PatchMapping("/me")
+    public UserResponse updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateUserRequest body) {
+        return authService.updateMe(UUID.fromString(jwt.getSubject()), body);
     }
 
     private static String knownPlatform(String platform) {
